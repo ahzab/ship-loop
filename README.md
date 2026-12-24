@@ -25,7 +25,7 @@ I built the first version of this as the delivery loop for my own products, whic
 | `worktree` | Fetches `origin/main` and cuts the issue's branch into its own git worktree, beside the repo. Copies in gitignored files a build needs (`.env`, `.vercel`). Installs dependencies. | the branch is already checked out somewhere else, or install fails |
 | `built` | Hands the agent a brief made from the issue: the description, the checkbox acceptance criteria and the rules of the job. Commits whatever it changed. | the agent fails or changes nothing |
 | `gated` | Runs every gate (typecheck, tests, build, anything you configure). Failures go back to the agent with their output, for up to 3 rounds. | gates still fail after the last round |
-| `pushed` / `pr-open` | Pushes the branch and opens a PR carrying the acceptance criteria, the gate results and the risk report. Labels high-risk PRs `needs-review`. | |
+| `pushed` / `pr-open` | Pushes the branch and opens a PR carrying the acceptance criteria, each with the test that covers it, the gate results and the risk report. Labels high-risk PRs `needs-review`. | |
 | `preview-verified` | Waits for the host's deployment on that exact commit, then requests the page. A redirect to a login wall is reported as *protected*, never as a pass. | no preview appears, or it answers an error |
 | `merged` | Only with `merge.auto`: polls the PR's checks and merges once the required check is green, nothing failed and the risk is within the limit. Merges pinned to the SHA it checked. | any check fails, the required check never runs, the risk is too high, or it times out |
 
@@ -99,6 +99,7 @@ flowchart TB
 ## Design decisions
 
 - **The agent never touches git.** It is told not to commit, push or change branches, and ship-loop does all of it. The agent's job is the diff; the pipeline's job is everything that makes the diff safe to ship. A model that can push can also push the wrong thing.
+- **The agent's claims are checked, not copied.** The agent names a test for each acceptance criterion. ship-loop ticks the box only when that test is in the file, and tells the reviewer which criteria have none. It cannot tell whether a test proves enough, and the PR says so.
 - **A worktree per issue, cut from a freshly fetched `origin/main`.** Branching in your working copy moves your HEAD, stacks the new work on whatever branch you had checked out, and lets a `git add -A` pick up your half-written files. A separate worktree beside the repo makes all three impossible, and it is idempotent, so a resumed run lands in the same checkout.
 - **"All checks passed" is not a merge condition.** It is true of a PR with no checks, and of a PR whose only checks are the hosting provider's deploy statuses, green while nothing ran the tests. ship-loop requires one named CI check to be present and green, refuses when there are no checks at all, and merges with the SHA it verified so a late push cannot slip in.
 - **A preview behind a login wall is not a verified preview.** Vercel and Netlify protect previews by redirecting to a login page, and that redirect looks like success to a naive check. ship-loop reports it as `protected`, says so on the PR, and will not auto-merge on it.
@@ -111,7 +112,7 @@ flowchart TB
 
 ```sh
 npm install
-npm test          # 34 tests: units, pipeline scenarios with fakes, real git worktrees
+npm test          # units, pipeline scenarios with fakes, real git worktrees
 npm run typecheck
 npm run build && node dist/cli.js --help
 ```

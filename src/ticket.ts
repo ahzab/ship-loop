@@ -41,7 +41,7 @@ export function agentPrompt(t: Ticket, gateFailures?: { name: string; output: st
     "",
   ];
   if (t.acceptance.length) {
-    lines.push("Done means every one of these holds:", ...t.acceptance.map((a) => `- ${a}`), "");
+    lines.push("Done means every one of these holds:", ...t.acceptance.map((a, i) => `${i + 1}. ${a}`), "");
   }
   lines.push(
     "Rules:",
@@ -52,6 +52,13 @@ export function agentPrompt(t: Ticket, gateFailures?: { name: string; output: st
     "- Keep the change to what the issue asks. Note anything else you noticed instead of fixing it.",
     "- Do not run database migrations against a real database, and do not edit secrets.",
   );
+  if (t.acceptance.length) {
+    lines.push(
+      "- End your reply with one line for each numbered item above that a test proves, using the exact test name:",
+      "  Proof 1: path/to/file.test.ts > the test name",
+      "  Leave out an item no test proves, and say why.",
+    );
+  }
   if (gateFailures?.length) {
     lines.push("", "Your previous attempt failed these checks. Fix the cause, not the check:");
     for (const g of gateFailures) lines.push("", `## ${g.name}`, "```", g.output.trim(), "```");

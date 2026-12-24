@@ -3,6 +3,7 @@ import type { Git } from "./git.js";
 import type { GitHubApi } from "./github.js";
 import type { GateResult, Phase, RiskReport, RunState, Runner, Ticket } from "./types.js";
 import { StateStore, reached } from "./state.js";
+import { parseProofs } from "./evidence.js";
 import { agentPrompt, branchName, ticketFromIssue } from "./ticket.js";
 import { allPassed, runGates } from "./gates.js";
 import { assessRisk } from "./risk.js";
@@ -86,6 +87,7 @@ export async function drive(issue: number, deps: Deps, opts: { retry?: boolean }
       const prompt = agentPrompt(ticket, failures?.map((f) => ({ name: f.name, output: f.output })));
       const r = await run(config.agent.command, { cwd: wt, input: prompt });
       if (r.code !== 0) throw new NeedsHuman(`agent exited ${r.code}:\n${tail(r, 30)}`);
+      state = { ...state, proofs: { ...state.proofs, ...parseProofs(r.stdout) } };
       return git.commitAll(wt, prTitle(ticket));
     };
 
@@ -123,7 +125,7 @@ export async function drive(issue: number, deps: Deps, opts: { retry?: boolean }
     }
 
     if (!reached(state.phase, "pr-open")) {
-      const body = prBody(ticket, state.gates ?? [], risk, state.rounds ?? 0);
+      const body = prBody(ticket, state.gates ?? [], risk, state.rounds ?? 0, state.proofs, wt);
       let pr = await gh.findOpenPr(state.branch);
       if (pr) await gh.updatePrBody(pr.number, body);
       else pr = await gh.createPr({ title: prTitle(ticket), body, head: state.branch, base: config.baseBranch });

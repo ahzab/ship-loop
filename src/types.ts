@@ -1,3 +1,5 @@
+import type { Proofs } from "./evidence.js";
+
 /** A unit of work, read from a GitHub issue. */
 export interface Ticket {
   number: number;
@@ -78,6 +80,8 @@ export interface RunState {
   risk?: RiskReport;
   gates?: GateResult[];
   rounds?: number;
+  /** The tests the agent named for each acceptance criterion, not yet checked. */
+  proofs?: Proofs;
   /** Why the run stopped for a person, when it did. */
   reason?: string;
   /** The last phase completed before stopping for a person: where `--retry` picks up. */
