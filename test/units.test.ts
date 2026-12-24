@@ -3,6 +3,7 @@ import { acceptanceCriteria, agentPrompt, branchName, ticketFromIssue } from "..
 import { assessRisk, globToRegExp } from "../src/risk.js";
 import { mergeVerdict } from "../src/merge.js";
 import { checkPreview } from "../src/verify.js";
+import { parseProofs, proofHolds } from "../src/evidence.js";
 import { DEFAULTS, validate, type Config } from "../src/config.js";
 import type { DiffEntry } from "../src/git.js";
 import type { Check, PullRequest } from "../src/types.js";
@@ -23,7 +24,7 @@ describe("ticket", () => {
   it("puts the definition of done and any gate failures in the agent brief", () => {
     const t = ticketFromIssue({ number: 3, title: "Fix totals", body: "- [ ] totals include tax", html_url: "u" });
     const p = agentPrompt(t, [{ name: "test", output: "expected 110, got 100" }]);
-    expect(p).toContain("- totals include tax");
+    expect(p).toContain("1. totals include tax");
     expect(p).toContain("Do not commit, push, merge");
     expect(p).toContain("## test");
     expect(p).toContain("expected 110, got 100");
@@ -155,5 +156,23 @@ describe("config", () => {
     const errors = validate({ ...DEFAULTS, merge: { ...DEFAULTS.merge, auto: true, maxRisk: "high" as "low" } });
     expect(errors.join("\n")).toMatch(/requiredCheck/);
     expect(errors.join("\n")).toMatch(/maxRisk/);
+  });
+});
+
+describe("evidence", () => {
+  it("reads proof lines, with or without markdown around them", () => {
+    expect(parseProofs('Done.\nProof 1: src/a.test.ts > adds tax\n- Proof 3: `src/b.test.ts` > "keeps a > b"')).toEqual({
+      1: { file: "src/a.test.ts", test: "adds tax" },
+      3: { file: "src/b.test.ts", test: "keeps a > b" },
+    });
+  });
+
+  it("rejects files that are not tests, are missing, or sit outside the checkout", () => {
+    const root = process.cwd();
+    expect(proofHolds(root, { file: "test/units.test.ts", test: "reads proof lines" })).toBe(true);
+    expect(proofHolds(root, { file: "src/risk.ts", test: "assessRisk" })).toBe(false);
+    expect(proofHolds(root, { file: "test/gone.test.ts", test: "x" })).toBe(false);
+    expect(proofHolds(`${root}/src`, { file: "../test/units.test.ts", test: "reads proof lines" })).toBe(false);
+    expect(proofHolds(root, undefined)).toBe(false);
   });
 });

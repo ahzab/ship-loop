@@ -21,6 +21,8 @@ export function globToRegExp(glob: string): RegExp {
 const TEST_FILE = /(^|\/)(__tests__|tests?|e2e|spec)\/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py)$/;
 const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rb|rs|java|kt|swift|php|vue|svelte)$/;
 
+export const isTestFile = (path: string) => TEST_FILE.test(path);
+
 const RANK: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2 };
 
 /**

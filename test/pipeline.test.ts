@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { drive, type Deps } from "../src/pipeline.js";
@@ -81,6 +81,23 @@ describe("drive", () => {
     expect(s.previewStatus).toBe("verified");
     expect(s.risk?.level).toBe("low");
     expect(w.calls).toEqual(["worktree", "install", "agent", "commit", "gate:test", "gate:build", "push", "pr:create", "comment:Preview verified: https://prev"]);
+  });
+
+  it("ticks a criterion on the PR only when the test the agent named exists", async () => {
+    writeFileSync(join(dir, "export.test.ts"), 'it("exports every row", () => {});');
+    const bodyFor = async (issue: number, reply: string) => {
+      const w = world();
+      const d = deps(w);
+      let body = "";
+      d.git = { ...w.git, ensureWorktree: async () => dir };
+      d.run = async (cmd, o) => (cmd[0] === "claude" ? { ...(await w.run(cmd, o)), stdout: reply } : w.run(cmd, o));
+      d.gh = { ...w.gh, createPr: async (p) => { body = p.body; return w.gh.createPr(p); } };
+      await drive(issue, d);
+      return body;
+    };
+    expect(await bodyFor(1, "Done.\nProof 1: export.test.ts > exports every row")).toContain('- [x] exports every row<br>Test: `export.test.ts`, "exports every row"');
+    expect(await bodyFor(2, "Done.\nProof 1: export.test.ts > a test I made up")).toContain("- [ ] exports every row");
+    expect(await bodyFor(3, "Done.")).toContain("- [ ] exports every row");
   });
 
   it("hands failing gates back to the agent and continues once they pass", async () => {
