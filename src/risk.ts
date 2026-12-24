@@ -52,6 +52,10 @@ export function assessRisk(diff: DiffEntry[], rules: Config["risk"]): RiskReport
   const tests = diff.filter((d) => TEST_FILE.test(d.path));
   if (source.length && !tests.length) add("medium", "changes source code without changing any test", source.map((d) => d.path));
 
+  // The cheapest way to turn a red test green is to remove it, so losing test code needs a person.
+  const weakened = tests.filter((d) => d.status !== "deleted" && d.removed > d.added);
+  add("medium", "removes more test code than it adds", weakened.map((d) => d.path));
+
   const level = factors.reduce<RiskLevel>((max, f) => (RANK[f.level] > RANK[max] ? f.level : max), "low");
   return {
     level,

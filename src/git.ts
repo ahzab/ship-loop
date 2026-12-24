@@ -76,7 +76,15 @@ export class Git {
 
     for (const name of copy) {
       const src = join(this.root, name);
-      if (existsSync(src) && !existsSync(join(path, name))) cpSync(src, join(path, name), { recursive: true });
+      const dest = join(path, name);
+      if (!existsSync(src) || existsSync(dest)) continue;
+      cpSync(src, dest, { recursive: true });
+      // commitAll stages everything, so a copied file git does not ignore would be pushed with the change.
+      if (await this.git(["status", "--porcelain", "--untracked-files=all", "--", name], path)) {
+        await this.git(["worktree", "remove", "--force", path]);
+        if (!branchExists) await this.git(["branch", "--quiet", "-D", branch]);
+        throw new GitError(`${name} is not gitignored on ${base}, so it would be committed and pushed: ignore it there, or take it out of copyIntoWorktree`);
+      }
     }
     return path;
   }

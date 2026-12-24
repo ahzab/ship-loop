@@ -20,6 +20,7 @@ beforeEach(() => {
   execFileSync("git", ["clone", "-q", origin, clone], { stdio: "ignore" });
   for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"]]) sh(clone, "config", k!, v!);
   writeFileSync(join(clone, "a.txt"), "one\n");
+  writeFileSync(join(clone, ".gitignore"), ".env\n");
   sh(clone, "add", ".");
   sh(clone, "commit", "-qm", "init");
   sh(clone, "push", "-q", "origin", "main");
@@ -50,6 +51,14 @@ describe("worktrees", () => {
     const b = await git.ensureWorktree("ship/2-y", "main", []);
     expect(b).toBe(a);
     expect(existsSync(join(b, "b.txt"))).toBe(true);
+  });
+
+  it("refuses to copy in a file git would commit, and leaves nothing behind", async () => {
+    const git = new Git(run, clone);
+    writeFileSync(join(clone, ".env.local"), "SECRET=2\n");
+    await expect(git.ensureWorktree("ship/4-s", "main", [".env", ".env.local"])).rejects.toThrow(/\.env\.local is not gitignored/);
+    expect(existsSync(git.worktreePath("ship/4-s"))).toBe(false);
+    expect(sh(clone, "branch", "--list", "ship/4-s")).toBe("");
   });
 
   it("refuses a branch already checked out somewhere else", async () => {

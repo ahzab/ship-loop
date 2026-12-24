@@ -22,7 +22,7 @@ I built the first version of this as the delivery loop for my own products, whic
 
 | Phase | What happens | Stops for a person when |
 |---|---|---|
-| `worktree` | Fetches `origin/main` and cuts the issue's branch into its own git worktree, beside the repo. Copies in gitignored files a build needs (`.env`, `.vercel`). Installs dependencies. | the branch is already checked out somewhere else, or install fails |
+| `worktree` | Fetches `origin/main` and cuts the issue's branch into its own git worktree, beside the repo. Copies in gitignored files a build needs (`.env`, `.vercel`) and refuses any that git would commit. Installs dependencies. | the branch is already checked out somewhere else, a copied file is not gitignored, or install fails |
 | `built` | Hands the agent a brief made from the issue: the description, the checkbox acceptance criteria and the rules of the job. Commits whatever it changed. | the agent fails or changes nothing |
 | `gated` | Runs every gate (typecheck, tests, build, anything you configure). Failures go back to the agent with their output, for up to 3 rounds. | gates still fail after the last round |
 | `pushed` / `pr-open` | Pushes the branch and opens a PR carrying the acceptance criteria, the gate results and the risk report. Labels high-risk PRs `needs-review`. | |
@@ -72,8 +72,8 @@ Merging is **off by default**. Turning it on requires naming the CI check that m
 
 The risk score decides who looks at a change, not whether it is good. It is based on what the diff touches:
 
-- **high**: migrations and SQL, auth and permission code, middleware, CI workflows, or more than twice `maxLines` changed lines
-- **medium**: dependency manifests and lockfiles, env files, deploy config, deleted files, more than `maxLines` changed lines, or source changes with no test changes
+- **high**: migrations and SQL, auth and permission code, middleware, CI workflows, ship-loop's own config, or more than twice `maxLines` changed lines
+- **medium**: dependency manifests and lockfiles, env files, deploy config, deleted files, test files that lose more lines than they gain, more than `maxLines` changed lines, or source changes with no test changes
 - **low**: everything else
 
 Each factor lists the files that raised it, and the PR shows them. The globs are configurable under `risk.high` and `risk.medium`. A high-risk change is never merged unattended; `merge.maxRisk` only accepts `low` or `medium`.
@@ -111,7 +111,7 @@ flowchart TB
 
 ```sh
 npm install
-npm test          # 34 tests: units, pipeline scenarios with fakes, real git worktrees
+npm test          # units, pipeline scenarios with fakes, real git worktrees
 npm run typecheck
 npm run build && node dist/cli.js --help
 ```
