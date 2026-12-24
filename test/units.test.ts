@@ -61,6 +61,17 @@ describe("risk", () => {
     expect(untested.factors[0]!.reason).toMatch(/without changing any test/);
   });
 
+  it("covers manifests in a monorepo, and the config that decides what may merge", () => {
+    expect(assessRisk([d("apps/web/package.json"), d("src/a.test.ts")], DEFAULTS.risk).level).toBe("medium");
+    expect(assessRisk([d("ship-loop.config.json"), d("src/a.test.ts")], DEFAULTS.risk).level).toBe("high");
+  });
+
+  it("is medium when a test file loses more than it gains", () => {
+    const r = assessRisk([d("src/a.ts"), d("src/a.test.ts", 1, 12)], DEFAULTS.risk);
+    expect(r.factors).toEqual([{ level: "medium", reason: "removes more test code than it adds", files: ["src/a.test.ts"] }]);
+    expect(assessRisk([d("src/a.ts"), d("src/a.test.ts", 12, 1)], DEFAULTS.risk).level).toBe("low");
+  });
+
   it("grades size: medium past maxLines, high past twice that", () => {
     const withTest = (n: number) => [d("src/a.ts", n), d("src/a.test.ts", 1)];
     expect(assessRisk(withTest(300), DEFAULTS.risk).level).toBe("low");
@@ -134,6 +145,10 @@ describe("preview check", () => {
 describe("config", () => {
   it("accepts the defaults", () => {
     expect(validate(DEFAULTS)).toEqual([]);
+  });
+
+  it("refuses an empty gate list, which would pass every change", () => {
+    expect(validate({ ...DEFAULTS, gates: [] }).join("\n")).toMatch(/at least one/);
   });
 
   it("refuses auto-merge without a named required check, and high as a merge ceiling", () => {

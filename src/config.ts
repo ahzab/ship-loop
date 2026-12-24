@@ -71,8 +71,9 @@ export const DEFAULTS: Config = {
       "**/*permission*.*",
       "**/*policy*.*",
       ".github/workflows/**",
+      "**/ship-loop.config.json",
     ],
-    medium: ["package.json", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/.env*", "**/next.config.*", "**/vercel.json", "**/Dockerfile"],
+    medium: ["**/package.json", "**/package-lock.json", "**/pnpm-lock.yaml", "**/yarn.lock", "**/.env*", "**/next.config.*", "**/vercel.json", "**/Dockerfile"],
     maxLines: 400,
   },
   preview: { enabled: true, timeoutSec: 600, path: "/" },
@@ -104,6 +105,7 @@ export function validate(c: Config): string[] {
   if (!Array.isArray(c.gates) || c.gates.some((g) => typeof g.name !== "string" || !isCmd(g.run))) {
     errors.push("gates must be a list of { name, run: [command, ...args] }");
   }
+  else if (!c.gates.length) errors.push("gates needs at least one command: with none, every change passes");
   if (c.install !== null && !isCmd(c.install)) errors.push("install must be a command array or null");
   if (!["squash", "merge", "rebase"].includes(c.merge.method)) errors.push("merge.method must be squash, merge or rebase");
   if (!["low", "medium"].includes(c.merge.maxRisk)) errors.push("merge.maxRisk must be low or medium: high-risk changes always wait for a person");
